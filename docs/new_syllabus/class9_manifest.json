@@ -1,0 +1,198 @@
+{
+    "patient_splits":  {
+                           "test":  [
+                                        "sigir-201413",
+                                        "sigir-201419",
+                                        "sigir-201420",
+                                        "sigir-201425",
+                                        "sigir-201429",
+                                        "sigir-201430",
+                                        "sigir-20145",
+                                        "sigir-20147",
+                                        "sigir-201519",
+                                        "sigir-20152",
+                                        "sigir-20154"
+                                    ],
+                           "validation":  [
+                                              "sigir-201410",
+                                              "sigir-201414",
+                                              "sigir-20142",
+                                              "sigir-20146",
+                                              "sigir-20148",
+                                              "sigir-20151",
+                                              "sigir-201510",
+                                              "sigir-201512",
+                                              "sigir-201514",
+                                              "sigir-201517",
+                                              "sigir-201523"
+                                          ],
+                           "development":  [
+                                               "sigir-20141",
+                                               "sigir-201411",
+                                               "sigir-201412",
+                                               "sigir-201415",
+                                               "sigir-201416",
+                                               "sigir-201417",
+                                               "sigir-201418",
+                                               "sigir-201421",
+                                               "sigir-201422",
+                                               "sigir-201423",
+                                               "sigir-201424",
+                                               "sigir-201426",
+                                               "sigir-201427",
+                                               "sigir-20143",
+                                               "sigir-20144",
+                                               "sigir-20149",
+                                               "sigir-201511",
+                                               "sigir-201513",
+                                               "sigir-201515",
+                                               "sigir-201516",
+                                               "sigir-201518",
+                                               "sigir-201520",
+                                               "sigir-201521",
+                                               "sigir-201522",
+                                               "sigir-201524",
+                                               "sigir-20153",
+                                               "sigir-20155",
+                                               "sigir-20156",
+                                               "sigir-20157",
+                                               "sigir-20158",
+                                               "sigir-20159"
+                                           ]
+                       },
+    "manifest":  {
+                     "schema_version":  "class9-v1",
+                     "source":  {
+                                    "dataset":  "ncbi/TrialGPT-Criterion-Annotations",
+                                    "revision":  "1cfcafde94a1560a33b4addc1638664fe28fc059",
+                                    "files":  [
+                                                  "data/train-00000-of-00001.parquet"
+                                              ],
+                                    "sha256":  {
+                                                   "data/train-00000-of-00001.parquet":  "14c547184fac9b013cd17441fd028845b40150c76b022e58334f5494077e5234"
+                                               },
+                                    "row_count":  1015,
+                                    "split_counts":  {
+                                                         "development-inputs":  881,
+                                                         "development-gold":  881,
+                                                         "evaluation-inputs":  134,
+                                                         "evaluation-gold":  134
+                                                     },
+                                    "split_policy":  "Original training flag; answer fields only in gold files"
+                                },
+                     "seed":  42,
+                     "counts":  {
+                                    "test":  {
+                                                 "patients":  11,
+                                                 "rows":  192,
+                                                 "labels":  {
+                                                                "unknown":  58,
+                                                                "not_met":  89,
+                                                                "met":  36,
+                                                                "not_applicable":  9
+                                                            },
+                                                 "criterion_types":  {
+                                                                         "inclusion":  76,
+                                                                         "exclusion":  116
+                                                                     }
+                                             },
+                                    "validation":  {
+                                                       "patients":  11,
+                                                       "rows":  194,
+                                                       "labels":  {
+                                                                      "not_met":  95,
+                                                                      "met":  27,
+                                                                      "not_applicable":  13,
+                                                                      "unknown":  59
+                                                                  },
+                                                       "criterion_types":  {
+                                                                               "inclusion":  68,
+                                                                               "exclusion":  126
+                                                                           }
+                                                   },
+                                    "development":  {
+                                                        "patients":  31,
+                                                        "rows":  629,
+                                                        "labels":  {
+                                                                       "unknown":  176,
+                                                                       "met":  97,
+                                                                       "not_met":  323,
+                                                                       "not_applicable":  33
+                                                                   },
+                                                        "criterion_types":  {
+                                                                                "inclusion":  212,
+                                                                                "exclusion":  417
+                                                                            }
+                                                    }
+                                },
+                     "trial_overlap":  {
+                                           "development/validation":  [
+                                                                          "NCT00711399"
+                                                                      ],
+                                           "development/test":  [
+
+                                                                ],
+                                           "validation/test":  [
+
+                                                               ]
+                                       },
+                     "training_flag_overlapping_patients":  [
+                                                                "sigir-20141",
+                                                                "sigir-201410",
+                                                                "sigir-201411",
+                                                                "sigir-201412",
+                                                                "sigir-201413",
+                                                                "sigir-201414",
+                                                                "sigir-201415",
+                                                                "sigir-201417",
+                                                                "sigir-201418",
+                                                                "sigir-201419",
+                                                                "sigir-20142",
+                                                                "sigir-201420",
+                                                                "sigir-201421",
+                                                                "sigir-201422",
+                                                                "sigir-201423",
+                                                                "sigir-201424",
+                                                                "sigir-201425",
+                                                                "sigir-201426",
+                                                                "sigir-201427",
+                                                                "sigir-20143",
+                                                                "sigir-201430",
+                                                                "sigir-20144",
+                                                                "sigir-20146",
+                                                                "sigir-20147",
+                                                                "sigir-20148",
+                                                                "sigir-20149",
+                                                                "sigir-20151",
+                                                                "sigir-201510",
+                                                                "sigir-201511",
+                                                                "sigir-201512",
+                                                                "sigir-201514",
+                                                                "sigir-201515",
+                                                                "sigir-201516",
+                                                                "sigir-201517",
+                                                                "sigir-201518",
+                                                                "sigir-201520",
+                                                                "sigir-201521",
+                                                                "sigir-201522",
+                                                                "sigir-201523",
+                                                                "sigir-201524",
+                                                                "sigir-20153",
+                                                                "sigir-20154",
+                                                                "sigir-20156",
+                                                                "sigir-20157"
+                                                            ],
+                     "identical_note_patient_groups":  [
+
+                                                       ],
+                     "teaching_patients_forced_to_development":  [
+                                                                     "sigir-20141"
+                                                                 ],
+                     "input_hash":  "fb555934c9a731b17a98bd8231322c4202dd61fb66ff8d999f5ccb42398a6185",
+                     "reference_hash":  "0ede5079eca9bba42b66259ee05fe602b02e06e0a8b27cd1fd304378996702dd",
+                     "invalid_criterion_annotation_ids":  [
+                                                              883
+                                                          ],
+                     "policy":  "Patient/identical-note separated; no training or answer fields in inputs"
+                 }
+}

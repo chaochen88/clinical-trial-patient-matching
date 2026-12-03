@@ -14,7 +14,7 @@ from clinical_trial_patient_matching.criteria import Rule, in_window
 from clinical_trial_patient_matching.extraction import digest
 from clinical_trial_patient_matching.patients import Profile, StrictModel
 
-VERSION = "0.1"
+VERSION = "0.2"
 Status = Literal["met", "not_met", "unknown", "not_applicable"]
 Quality = Literal["supported", "missing", "conflicting"]
 PROMPT = """Assess only the stated criterion predicate, not overall eligibility.
@@ -231,11 +231,35 @@ def select_facts(profile, rule, assessment, time_basis):
             "preliminary",
         }:
             continue
+        chronological_age = fact.concept.casefold() == "age"
+        if assessment and chronological_age and fact.original.get("birthDate"):
+            try:
+                born = datetime.fromisoformat(fact.original["birthDate"]).date()
+            except (ValueError, TypeError):
+                gaps.append(f"{fact.fact_id}: invalid birth date")
+                continue
+            screened = assessment.date()
+            age = (
+                screened.year
+                - born.year
+                - ((screened.month, screened.day) < (born.month, born.day))
+            )
+            if born > screened:
+                gaps.append(f"{fact.fact_id}: birth after screening")
+                continue
+            fact = fact.model_copy(update={"value": age, "clinical_time": assessment})
         if assessment and any(
-            t and t > assessment for t in (fact.clinical_time, fact.available_time)
+            t and t > assessment
+            for t in (
+                fact.clinical_time,
+                None if chronological_age else fact.available_time,
+            )
         ):
             continue
-        if assessment and (not fact.clinical_time or not fact.available_time):
+        if assessment and (
+            not fact.clinical_time
+            or (not chronological_age and not fact.available_time)
+        ):
             gaps.append(
                 f"{fact.fact_id}: clinical/availability time cannot be verified"
             )

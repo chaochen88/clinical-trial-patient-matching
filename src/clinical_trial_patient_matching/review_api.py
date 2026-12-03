@@ -24,6 +24,9 @@ class ScoreSubmission(StrictModel):
 def create_app(store=None):
     store = store or ReviewStore()
     app = FastAPI(title="Class 8 coordinator review", version="0.1")
+    from clinical_trial_patient_matching.coordinator_api import mount_coordinator
+
+    mount_coordinator(app, store)
 
     @app.get("/runs")
     def list_runs():

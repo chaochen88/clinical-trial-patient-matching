@@ -93,6 +93,34 @@ def result(p, c=None, interpreter=None):
     return assess(p, trial(c), c, CUTOFF, "calendar", interpreter)
 
 
+@pytest.mark.parametrize("available", [None, CUTOFF + timedelta(days=1)])
+def test_chronological_age_ignores_availability(available):
+    p = profile(fact(24, "years", "age", available_time=available))
+    c = criterion(concept="age", unit="years", operator="ge", value=18)
+    assert result(p, c).status == "met"
+    # The exception must not weaken laboratory timing checks.
+    assert result(profile(fact(available_time=available))).status == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("birthday", "expected"),
+    [
+        ("2003-01-13", "met"),
+        ("2003-01-14", "not_met"),
+    ],
+)
+def test_age_recomputed_from_birthday_at_screening(birthday, expected):
+    f = fact(99, "years", "age", available_time=None)
+    f = f.model_copy(update={"original": {"text": f.quote, "birthDate": birthday}})
+    c = criterion(concept="age", unit="years", operator="ge", value=18)
+    assert result(profile(f), c).status == expected
+
+
+def test_approximate_age_is_not_promoted_to_exact_age():
+    c = criterion(concept="age", unit="years", operator="ge", value=18)
+    assert result(profile(fact(24, "years", "approximate age")), c).status == "unknown"
+
+
 @pytest.mark.parametrize(
     ("value", "status"), [(5.84, "met"), (8.5, "not_met"), (8.51, "not_met")]
 )

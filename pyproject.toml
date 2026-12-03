@@ -82,6 +82,10 @@ class8-api = "python -m clinical_trial_patient_matching.review_cli serve"
 class8-worker = "python -m clinical_trial_patient_matching.review_cli worker"
 class8-demo = "python scripts/prepare_class8.py"
 class8-evaluate = "python -m clinical_trial_patient_matching.review_evaluation"
+coordinator = "python -m clinical_trial_patient_matching.review_cli serve --port 8010"
+class9-prepare = "python scripts/prepare_class9.py"
+class9-evaluate = "python -m clinical_trial_patient_matching.class9"
+class9-retrieval = "python scripts/evaluate_class9_retrieval.py"
 
 # --- Ruff Tooling Profiles ---
 [tool.ruff]

@@ -15,7 +15,7 @@
 .details{margin-top:20px;background:#fff;border:1px solid #dce4e9;border-radius:12px;padding:24px;scroll-margin-top:15px}.details h3{font-size:19px;margin:8px 0 14px}.details p{font-size:14px;margin:9px 0}.detail-grid{display:grid;grid-template-columns:2fr 1fr;gap:30px}.label{font-size:11px;color:#637786;text-transform:uppercase;letter-spacing:.07em;font-weight:650;margin-top:16px}.pill{display:inline-block;padding:5px 10px;border-radius:5px;font-size:12px;font-weight:650}blockquote{font-size:13px;line-height:1.65;margin:10px 0;padding:12px 16px;background:#f6f8fa;border-left:3px solid #97b5bf;white-space:pre-wrap;overflow-wrap:anywhere}.source-id{font-family:monospace;font-size:11px;color:#617684;overflow-wrap:anywhere}.detail-link{color:#245c77;font-size:13px}.empty{padding:35px;color:#6e808e}footer{font-size:12px;color:#6e808e;margin-top:20px;line-height:1.8}button{border:1px solid #cad7dd;border-radius:7px;background:white;color:#245c77;padding:9px 14px;cursor:pointer;font:inherit;font-size:12px}footer button{float:right}@media(max-width:700px){main{padding:22px 12px}.stats{grid-template-columns:repeat(2,1fr)}.detail-grid{grid-template-columns:1fr}h1{font-size:28px}.badge{margin-left:0}tbody th,thead th:first-child{min-width:270px;width:270px}}
 </style>
 <style>
-.score-line{font-family:system-ui,sans-serif;font-size:11px;color:#36566c;margin-top:7px;display:block}.score-track{height:4px;max-width:240px;background:#e7edf2;border-radius:4px;margin-top:5px;overflow:hidden}.score-fill{height:100%;background:#377b9d;border-radius:4px}
+.score-line{font-family:system-ui,sans-serif;font-size:11px;color:#36566c;margin-top:7px;display:block}.score-track{height:4px;max-width:240px;background:#e7edf2;border-radius:4px;margin-top:5px;overflow:hidden}.score-fill{height:100%;background:#377b9d;border-radius:4px}.assumed_pass{background:#d0eddf;color:#135638;border:1px dashed #438566}
 </style>
 </head>
 <body><main>
@@ -29,11 +29,11 @@
 <label>Find a patient<input id="search" placeholder="Patient ID or variant" type="search"></label>
 </div>
 <div class="stats" id="stats"></div>
-<div class="notice"><strong>Colors describe the predicate, not overall eligibility.</strong> Green means “met.” For an exclusion, green means the exclusion is present and may count against candidacy. Grey means unknown, not a failed requirement. All results require human review.</div>
+<div class="notice"><strong>Colors describe screening passes and failures.</strong> An exclusion that is absent is green. An undocumented exclusion is a green assumed pass with a dashed border; its clinical status remains unknown. Conflicts and processing failures remain unresolved. Assumed passes do not add verified score points or establish eligibility. All results require human review.</div>
 <p class="foot">Eligibility evidence score = verified passing criteria ÷ all applicable required criteria × 100. Unknown and unverified results earn no points; justified not-applicable criteria are excluded. This is not an eligibility probability. An explicit eligibility conflict takes precedence over any score.</p>
 <section class="card" aria-label="Patient criterion heatmap">
 <div class="card-heading"><h2 id="matrix-title">Criterion results</h2><div class="legend">
-<span class="key"><i class="swatch met"></i>Met ✓</span><span class="key"><i class="swatch not_met"></i>Not met ×</span><span class="key"><i class="swatch unknown"></i>Unknown ?</span><span class="key"><i class="swatch not_applicable"></i>Not applicable —</span>
+<span class="key"><i class="swatch met"></i>Pass ✓</span><span class="key"><i class="swatch assumed_pass"></i>Assumed pass ✓</span><span class="key"><i class="swatch not_met"></i>Fail ×</span><span class="key"><i class="swatch unknown"></i>Unresolved ?</span><span class="key"><i class="swatch not_applicable"></i>Not applicable —</span>
 </div></div><div class="scroll"><table id="matrix" aria-label="Patients by criteria"></table></div>
 <div class="foot" id="matrix-note"></div>
 </section>
@@ -47,6 +47,17 @@ const reports = JSON.parse(document.getElementById('report-data').textContent);
 const $ = id => document.getElementById(id);
 function node(tag, text, cls) { const e=document.createElement(tag); if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e; }
 const symbols={met:'✓',not_met:'×',unknown:'?',not_applicable:'—',unassessed:'·'};
+function screeningDisplay(result){
+  if(!result)return {status:'unassessed',label:'Unassessed',symbol:'·'};
+  if(result.processing_status!=='complete')return {status:'unknown',label:'Processing incomplete',symbol:'?'};
+  if(result.status==='unknown'&&result.criterion_type==='exclusion'&&result.evidence_state==='missing')
+    return {status:'assumed_pass',label:'Assumed pass: exclusion not documented; clinical status unknown',symbol:'✓'};
+  if(result.status==='met'||result.status==='not_met'){
+    const pass=result.criterion_type==='exclusion'?result.status==='not_met':result.status==='met';
+    return {status:pass?'met':'not_met',label:pass?'Pass':'Fail',symbol:pass?'✓':'×'};
+  }
+  return {status:result.status,label:readable(result.status),symbol:symbols[result.status]};
+}
 const readable=s=>s.replaceAll('_',' ');
 function options(select, values, preferred) {
   const previous=select.value;select.replaceChildren();
@@ -60,9 +71,15 @@ function selectedTrial(r){return r.trial_id+' · '+r.trial_version.slice(0,8)===
 function setMode(){options($('mode'),reports.filter(r=>r.cohort===$('cohort').value&&selectedTrial(r)).map(r=>r.mode),$('mode').value||'rules-plus-claude');render();}
 function current(){return reports.filter(r=>r.cohort===$('cohort').value&&selectedTrial(r)&&r.mode===$('mode').value&&
   (r.patient_id+' '+r.variant).toLowerCase().includes($('search').value.toLowerCase()));}
+function criterionLabel(criterion){
+  if(criterion.criterion_id!=='metadata-age')return criterion.criterion_id;
+  const numbers=current().flatMap(r=>r.required_criterion_ids)
+    .map(id=>/^inclusion-(\d+)$/.exec(id)).filter(Boolean).map(match=>Number(match[1]));
+  return 'inclusion-'+(Math.max(0,...numbers)+1)+' (age)';
+}
 function detail(criterion, report, result){
   const panel=$('details');panel.replaceChildren();
-  panel.append(node('div',criterion.criterion_id+' · '+criterion.criterion_type.toUpperCase(),'eyebrow'));
+  panel.append(node('div',criterionLabel(criterion)+' · '+criterion.criterion_type.toUpperCase(),'eyebrow'));
   panel.append(node('h3',criterion.predicate));
   const r=report||current()[0];
   if(r){const link=node('a','Open trial on ClinicalTrials.gov ↗','detail-link');
@@ -72,7 +89,9 @@ function detail(criterion, report, result){
   panel.append(node('p',report.patient_id+' · '+report.variant));
   const grid=node('div',undefined,'detail-grid'),left=node('div'),right=node('div');grid.append(left,right);panel.append(grid);
   if(!result){left.append(node('p','Unassessed: no saved criterion result. This is different from not applicable.'));return;}
-  left.append(node('span',readable(result.status), 'pill '+result.status));
+  const display=screeningDisplay(result);
+  left.append(node('span',display.label,'pill '+display.status));
+  left.append(node('p','Clinical predicate status: '+readable(result.status)));
   left.append(node('div','Explanation','label'),node('p',result.reason));
   if(result.follow_up)left.append(node('div','Follow-up','label'),node('p',result.follow_up));
   right.append(node('div','Evidence quality','label'),node('p',result.evidence_state));
@@ -99,7 +118,9 @@ function render(){
     return scoreB-scoreA||a.patient_id.localeCompare(b.patient_id)||a.variant.localeCompare(b.variant);
   }),table=$('matrix');table.replaceChildren();$('stats').replaceChildren();
   const criteria=new Map();rows.forEach(r=>r.results.forEach(c=>{if(!criteria.has(c.criterion_id))criteria.set(c.criterion_id,c);}));
-  const ids=[...new Set(rows.flatMap(r=>r.required_criterion_ids))];
+  const groupOrder={inclusion:0,exclusion:1};
+  const ids=[...new Set(rows.flatMap(r=>r.required_criterion_ids))].sort((a,b)=>
+    (groupOrder[criteria.get(a)?.criterion_type]??2)-(groupOrder[criteria.get(b)?.criterion_type]??2));
   const counters=[[rows.length,'Patients shown'],[ids.length,'Required criteria'],
     [rows.filter(r=>r.overall==='explicit_eligibility_conflict').length,'Explicit eligibility conflicts'],
     [rows.filter(r=>r.overall==='needs_review').length,'Need further review']];
@@ -108,7 +129,7 @@ function render(){
   $('matrix-note').textContent=rows.length+' rows · '+ids.length+' criteria · '+$('mode').value+'. Sorted by evidence score, highest first; unscored patients last. Patient variants remain separate. Click for evidence.';
   if(!rows.length){$('details').replaceChildren(node('p','No patients match this filter.'));return;}
   const head=node('thead'),hr=node('tr');const y=node('th','Patient ID / variant');y.scope='col';hr.append(y);
-  ids.forEach(id=>{const c=criteria.get(id),th=node('th'),a=node('a',id);th.scope='col';a.href='#details';
+  ids.forEach(id=>{const c=criteria.get(id),th=node('th'),a=node('a',c?criterionLabel(c):id);th.scope='col';a.href='#details';
     a.title=c?c.predicate:id;a.addEventListener('click',()=>detail(c||{criterion_id:id,criterion_type:'unassessed',predicate:'No saved predicate'}));
     th.append(a,node('small',c?c.criterion_type:'Unassessed'));hr.append(th);});head.append(hr);table.append(head);
   const body=node('tbody');rows.forEach(r=>{const tr=node('tr'),label=node('th',r.patient_id);label.scope='row';
@@ -119,9 +140,9 @@ function render(){
       const track=node('div',undefined,'score-track'),fill=node('div',undefined,'score-fill');
       fill.style.width=(s.value||0)+'%';track.append(fill);track.title='Verified evidence score, not probability';label.append(track);}
     tr.append(label);
-    ids.forEach(id=>{const result=r.results.find(c=>c.criterion_id===id),status=result?result.status:'unassessed',td=node('td'),a=node('a',symbols[status],status);
-      a.href='#details';a.title=(result?readable(status)+': '+result.reason:'Unassessed');
-      a.setAttribute('aria-label',r.patient_id+', '+r.variant+', '+id+': '+readable(status));
+    ids.forEach(id=>{const result=r.results.find(c=>c.criterion_id===id),display=screeningDisplay(result),td=node('td'),a=node('a',display.symbol,display.status);
+      a.href='#details';a.title=(result?display.label+': '+result.reason:'Unassessed');
+      a.setAttribute('aria-label',r.patient_id+', '+r.variant+', '+id+': '+display.label);
       a.addEventListener('click',()=>{document.querySelectorAll('.selected').forEach(e=>e.classList.remove('selected'));a.classList.add('selected');
         detail(criteria.get(id)||{criterion_id:id,criterion_type:'unassessed',predicate:'No saved predicate'},r,result);});td.append(a);tr.append(td);});body.append(tr);});table.append(body);
   detail(criteria.get(ids[0])||{criterion_id:ids[0],criterion_type:'unassessed',predicate:'No saved predicate'});

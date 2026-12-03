@@ -19,7 +19,7 @@ def main():
     client = Langfuse(timeout=20)
     spans = client.api.observations.get_many(
         session_id=manifest["session_id"],
-        fields="basic,usage",
+        fields="basic,usage,io",
         limit=1000,
     ).data
     generations = [s for s in spans if s.type == "GENERATION"]
@@ -28,11 +28,16 @@ def main():
         "status": manifest["status"],
         "observations": len(spans),
         "live_generations": len(generations),
+        "generations_with_input_and_output": sum(
+            bool(s.input) and bool(s.output) for s in generations
+        ),
         "generation_usage": [
             {"id": s.id, "usage": s.usage_details} for s in generations
         ],
     }
     assert generations, "No generation observations visible yet"
+    if manifest.get("payload_capture") == "bounded_public_demo":
+        assert report["generations_with_input_and_output"], "Previews are still empty"
     (path.parent / "langfuse-verification.json").write_text(
         json.dumps(report, indent=2)
     )

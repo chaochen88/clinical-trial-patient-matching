@@ -48,7 +48,7 @@ def redact_export(*, params):
 
 
 class ReviewTelemetry:
-    def __init__(self, store):
+    def __init__(self, store, client=None):
         from langfuse import Langfuse
 
         required = ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL")
@@ -58,7 +58,7 @@ class ReviewTelemetry:
                 "BASE_URL in .env"
             )
         self.store = store
-        self.client = Langfuse(
+        self.client = client or Langfuse(
             mask=redact_payload,
             mask_otel_spans=redact_export,
             timeout=15,

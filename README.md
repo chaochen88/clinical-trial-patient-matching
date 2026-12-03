@@ -9,6 +9,16 @@ Class 6 adds [criterion assessment and screening reports](docs/new_syllabus/clas
 
 Class 8 adds [persistent coordinator review, recovery, and Langfuse evaluation](docs/new_syllabus/class8_review.md).
 
+Class 9 adds [patient-separated evaluation, baseline experiments, and error analysis](docs/new_syllabus/class9_evaluation.md).
+
+The local coordinator workspace starts with `pixi run coordinator` and opens at
+http://localhost:8010. Select a prepared trial or search PostgreSQL/AACT, select
+the Synthea patient collection and candidate limit, then click **Run screening**.
+The page shows real background-job progress, criterion evidence, and a CSV download.
+Local rules are the default; live LLM interpretation is an explicit option.
+Jobs and partial results persist in PostgreSQL, with artifacts in ignored
+`data/coordinator/`. MIMIC is not enabled in this workspace.
+
 [MIMIC-IV cohort preparation](docs/new_syllabus/mimic_bigquery_cohort.md) covers
 bounded BigQuery exports and local conversion into patient profiles and search documents.
 

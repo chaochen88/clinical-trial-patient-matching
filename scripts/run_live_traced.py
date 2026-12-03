@@ -1,5 +1,6 @@
 """Fresh public-data screening demonstration with live Claude and Langfuse."""
 
+import argparse
 import asyncio
 import json
 import os
@@ -28,13 +29,36 @@ from clinical_trial_patient_matching.review_workflow import (
 from clinical_trial_patient_matching.search_documents import SearchDocument
 
 
+def public_demo_preview(*, data, **kwargs):
+    """Bound public test payloads without blanking their visible preview."""
+    encoded = json.dumps(data, default=str, ensure_ascii=False)
+    if len(encoded) <= 16000:
+        return data
+    return {
+        "preview": encoded[:16000],
+        "truncated": True,
+        "original_characters": len(encoded),
+    }
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--public-demo-payloads",
+        action="store_true",
+        help="Export bounded inputs/outputs for this public Synthea test only",
+    )
+    args = parser.parse_args()
     load_environment()
     model = os.environ["ANTHROPIC_MODEL"]
     session = "live-screening-" + str(uuid4())
     output = Path("data/live-traced") / session
     output.mkdir(parents=True)
-    client = Langfuse(mask=redact_payload, mask_otel_spans=redact_export, timeout=20)
+    client = Langfuse(
+        mask=public_demo_preview if args.public_demo_payloads else redact_payload,
+        mask_otel_spans=None if args.public_demo_payloads else redact_export,
+        timeout=20,
+    )
     if not client.auth_check():
         raise RuntimeError("Langfuse authentication failed")
     url = client.get_trace_url(trace_id=client.create_trace_id())
@@ -49,6 +73,9 @@ def main():
         "stages": [],
         "trace_ids": [],
         "scope": "Frozen public trial; prepared public Synthea corpus; one patient",
+        "payload_capture": "bounded_public_demo"
+        if args.public_demo_payloads
+        else "masked",
     }
 
     def save():
@@ -67,11 +94,28 @@ def main():
             session_id=session, metadata={"stage": name, "model": model}
         ):
             with client.start_as_current_observation(
-                name=name, trace_context={"trace_id": trace_id}
-            ):
+                name=name,
+                trace_context={"trace_id": trace_id},
+                input={
+                    "stage": name,
+                    "trial_id": "NCT03926806",
+                    "model": model,
+                    "data_scope": manifest["scope"],
+                },
+            ) as span:
                 token = var_child_runnable_config.set({"callbacks": [handler]})
                 try:
                     yield
+                    span.update(
+                        output={
+                            "stage": name,
+                            "status": "completed",
+                            "patient_id": manifest.get("patient_id"),
+                            "retrieval": manifest.get("retrieval_coverage"),
+                            "assessment": manifest.get("live_overall"),
+                            "model_calls": manifest.get("agent_model_calls"),
+                        }
+                    )
                 finally:
                     var_child_runnable_config.reset(token)
         client.flush()
@@ -265,7 +309,7 @@ def main():
         manifest["current_stage"] = "class08-persistent-human-review"
         save()
         store.create(initial_review_state(profile, trial, cutoff), run_id=session)
-        execute_run(store, session, telemetry=ReviewTelemetry(store))
+        execute_run(store, session, telemetry=ReviewTelemetry(store, client=client))
         row = store.get(session)
         with store.connection() as conn:
             review_traces = conn.execute(
