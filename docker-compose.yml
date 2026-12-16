@@ -1,4 +1,22 @@
 services:
+  screening-db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${SCREENING_DB_PASSWORD:-postgres}
+      POSTGRES_DB: screening
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - screening-pgdata:/var/lib/postgresql/data
+      - ./scripts/init-databases.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d screening"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
   aact-postgres:
     image: postgres:16
     container_name: aact-postgres
@@ -8,11 +26,11 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: aact
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     shm_size: "1gb"
     volumes:
       - aact-pgdata:/var/lib/postgresql/data
-      - ./data/AACT/0706_dump:/dump:ro
+      - ${AACT_DUMP_DIR:-./data/AACT/0706_dump}:/dump:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d aact"]
       interval: 5s
@@ -20,4 +38,5 @@ services:
       retries: 30
 
 volumes:
+  screening-pgdata:
   aact-pgdata:

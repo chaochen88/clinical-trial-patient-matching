@@ -1,22 +1,17 @@
 [project]
 name = "clinical-trial-patient-matching"
-version = "0.1.0"
-description = "A machine learning pipeline for matching patient profiles to active clinical trials."
-authors = [{name = "Chao Chen", email = "chaochen@ADMINIS-JONLPTC.local"}]
+version = "0.2.0"
+description = "Evidence-backed clinical trial screening using Synthea patients and AACT trials."
+authors = [{name = "Chao Chen"}]
 requires-python = ">=3.11"
 dependencies = [
-    "pandas",
     "numpy",
-    "psycopg2-binary",
-    "sqlalchemy",
     "python-dotenv",
     "pydantic>=2.10,<3",
     "langgraph>=1,<2",
     "langchain-anthropic>=1,<2",
     "rank-bm25>=0.2.2,<0.3",
     "sentence-transformers>=3,<6",
-    "google-cloud-bigquery>=3.46.2,<4",
-    "mcp[cli]>=2,<3",
     "langgraph-checkpoint-postgres>=3.2.1,<4",
     "langfuse>=5.2.0,<6",
     "fastapi>=0.165.0,<0.166",
@@ -24,9 +19,18 @@ dependencies = [
     "psycopg[binary]>=3.3.9,<4",
 ]
 
+[project.scripts]
+clinical-screening = "clinical_trial_patient_matching.workers.cli:main"
+
+[project.optional-dependencies]
+evaluation = ["duckdb>=1.5.6,<2"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/clinical_trial_patient_matching", "evaluations"]
 
 # --- Pixi Configuration Integration ---
 [tool.pixi.workspace]
@@ -38,8 +42,6 @@ python = ">=3.11"
 pre-commit = ">=3.5.0"
 ruff = ">=0.1.0"
 pytest = ">=7.0.0"
-openai = ">=3.19.0,<4"
-anthropic = ">=0.49,<1"
 duckdb = ">=1.5.6,<2"
 
 # Automatically makes your src/ package editable inside your Pixi environment
@@ -48,44 +50,24 @@ clinical-trial-patient-matching = { path = ".", editable = true }
 torch = { version = ">=2.6, <3", index = "https://download.pytorch.org/whl/cpu" }
 
 [tool.pixi.tasks]
-# Testubg python
-start = "python -m clinical_trial_patient_matching.review_cli serve"
-# Validation Gate (Linter + Formatter checks + Package validation)
-check = "ruff check src/ && ruff format --check src/"
-# Testing Gate
+start = "clinical-screening serve"
+coordinator = "clinical-screening serve"
+init-db = "clinical-screening init"
+worker = "clinical-screening worker"
+import-patients = "clinical-screening import-patients"
+import-trial = "clinical-screening import-trial"
+screen = "clinical-screening screen"
+retrieve = "python -m clinical_trial_patient_matching.retrieval.pipeline"
+extract-trial = "python -m clinical_trial_patient_matching.trials.extraction"
+evaluate = "python -m evaluations.experiments.screening"
+prepare-evaluation = "python -m evaluations.datasets.prepare"
+analyze-errors = "python -m evaluations.error_analysis.accuracy"
+check = "ruff check src/ evaluations/ && ruff format --check src/ evaluations/"
 test = "pytest tests/"
-# Hook Management
+test-unit = "pytest tests/unit/"
+test-integration = "pytest tests/integration/"
+test-end-to-end = "pytest tests/end_to_end/"
 hooks-install = "pre-commit install"
-anthropic-smoke = "python scripts/anthropic_smoke.py"
-extract-demo = "python -m clinical_trial_patient_matching.extraction --demo"
-extract-trial = "python -m clinical_trial_patient_matching.extraction"
-patient-profiles = "python -m clinical_trial_patient_matching.patients"
-patient-sources = "python scripts/prepare_class4.py"
-mimic-profiles = "python -m clinical_trial_patient_matching.mimic_adapter"
-mimic-notes-fetch = "python scripts/fetch_mimic_notes.py"
-mimic-notes-extract = "python -m clinical_trial_patient_matching.mimic_notes"
-mimic-notes-review = "python scripts/review_mimic_notes.py"
-mimic-pipeline-live = "python scripts/run_mimic_pipeline.py"
-mimic-pipeline-review = "python scripts/review_mimic_pipeline.py"
-retrieval-sources = "python scripts/prepare_class5.py"
-retrieve-patients = "python -m clinical_trial_patient_matching.retrieval"
-retrieval-engineering = "python scripts/evaluate_class5_engineering.py"
-assessment-cases = "python scripts/prepare_class6.py"
-assess-candidates = "python -m clinical_trial_patient_matching.assessment"
-assessment-evaluate = "python scripts/evaluate_class6.py"
-assessment-annotations = "python scripts/prepare_class6_annotations.py"
-assessment-heatmap = "python scripts/render_class6_heatmap.py"
-class7-demo = "python scripts/prepare_class7.py"
-patient-mcp = "python -m clinical_trial_patient_matching.patient_mcp_server"
-class8-init = "python -m clinical_trial_patient_matching.review_cli init"
-class8-api = "python -m clinical_trial_patient_matching.review_cli serve"
-class8-worker = "python -m clinical_trial_patient_matching.review_cli worker"
-class8-demo = "python scripts/prepare_class8.py"
-class8-evaluate = "python -m clinical_trial_patient_matching.review_evaluation"
-coordinator = "python -m clinical_trial_patient_matching.review_cli serve --port 8010"
-class9-prepare = "python scripts/prepare_class9.py"
-class9-evaluate = "python -m clinical_trial_patient_matching.class9"
-class9-retrieval = "python scripts/evaluate_class9_retrieval.py"
 
 # --- Ruff Tooling Profiles ---
 [tool.ruff]

@@ -1,0 +1,1 @@
+"""Patients application capabilities."""

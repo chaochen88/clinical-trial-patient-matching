@@ -1,64 +1,62 @@
-# Clinical-trial-patient-matching
+# Clinical trial patient screening
 
-The Class 4 patient profile workflow, run commands, source review, and limitations
-are documented in [Patient profiles](docs/new_syllabus/class4_patient_profiles.md).
+An evidence-backed screening application for **Synthea patients** and **AACT
+clinical trials**. Coordinators select a trial, retrieve candidate patients,
+review criterion-level evidence, and export screening results.
 
-Class 5 adds [hybrid patient retrieval and reranking](docs/new_syllabus/class5_retrieval.md).
+The application provides a web workspace, background screening jobs, PostgreSQL
+persistence, durable review and correction, and a command-line interface.
+Deterministic rules are the default. Narrative model interpretation is optional;
+missing or conflicting evidence remains unresolved.
 
-Class 6 adds [criterion assessment and screening reports](docs/new_syllabus/class6_assessment.md).
+## Start
 
-Class 8 adds [persistent coordinator review, recovery, and Langfuse evaluation](docs/new_syllabus/class8_review.md).
+Use the Linux Pixi environment, such as WSL 2 with Docker Desktop.
 
-Class 9 adds [patient-separated evaluation, baseline experiments, and error analysis](docs/new_syllabus/class9_evaluation.md).
-
-The local coordinator workspace starts with `pixi run coordinator` and opens at
-http://localhost:8010. Select a prepared trial or search PostgreSQL/AACT, select
-the Synthea patient collection and candidate limit, then click **Run screening**.
-The page shows real background-job progress, criterion evidence, and a CSV download.
-Local rules are the default; live LLM interpretation is an explicit option.
-Jobs and partial results persist in PostgreSQL, with artifacts in ignored
-`data/coordinator/`. MIMIC is not enabled in this workspace.
-
-[MIMIC-IV cohort preparation](docs/new_syllabus/mimic_bigquery_cohort.md) covers
-bounded BigQuery exports and local conversion into patient profiles and search documents.
-
-A robust, reproducible development environment built inside **Windows Subsystem for Linux (WSL)** utilizing **Pixi** for cross-platform package management and **Docker** for containerization.
-
-## 🛠 Prerequisites
-
-Ensure you have the following installed on your host system:
-*   [Windows Subsystem for Linux (WSL 2)](https://microsoft.com) - Running **Ubuntu**.
-*   [Docker Desktop](https://docker.com) - With WSL 2 backend integration enabled.
-*   [Pixi](https://pixi.sh) - Installed natively inside Ubuntu.
-
-## 🚀 Getting Started
-
-### 1. Project Initialization
-Initialize your development environment using Pixi:
 ```bash
-pixi init
+pixi install --locked
+cp .env.example .env  # For a new installation; preserve an existing configuration.
+docker compose up -d screening-db aact-postgres
+pixi run init-db
+pixi run start
 ```
 
-### 2. Adding Dependencies
-Add required Python or system packages directly from the `conda-forge` registry:
+Open http://localhost:8010. Load an AACT dump into the AACT database and import
+Synthea FHIR data before starting a screening. Existing prepared application data
+has been retained under `data/patients/` and `data/trials/`.
+
+See [Setup and data import](docs/runbooks/local-development.md) for the full
+procedure and configuration.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `pixi run start` | Start the coordinator workspace |
+| `pixi run init-db` | Initialize screening and review storage |
+| `pixi run import-patients --help` | Import Synthea FHIR bundles or a ZIP export |
+| `pixi run import-trial --help` | Import a frozen or reviewed trial snapshot |
+| `pixi run screen --help` | Screen a prepared patient against a frozen trial |
+| `pixi run worker` | Resume durable review workflows |
+| `pixi run evaluate --help` | Evaluate the actual assessment engine |
+
+The installed command is `clinical-screening`; `python -m
+clinical_trial_patient_matching` provides the same interface.
+
+## Development
+
 ```bash
-pixi add python numpy pandas
+pixi run check
+pixi run test
 ```
 
-### 3. Running the Application
-Execute your scripts in an isolated, locked environment context:
-```bash
-pixi run python main.py
-```
+Tests are grouped into `unit/`, `integration/`, and `end_to_end/`. PostgreSQL tests
+use `TEST_DATABASE_URL`, which must differ from `DATABASE_URL`.
 
-## 🐋 Docker Integration
+- [Architecture](docs/architecture/overview.md)
+- [Product requirements](docs/workflows/product-requirements.md)
+- [Screening workflow](docs/workflows/screening.md)
+- [Evaluation workflow](docs/workflows/evaluation.md)
 
-Build and run your containerized pipeline seamlessly using the integrated backend:
-```bash
-# Build the Docker image
-docker build -t my-app .
-
-# Run the container
-docker run -it --rm my-app
-```
-
+Screening supports coordinator review; it does not authorize enrollment. The
+current server binds to localhost and has no production authentication layer.

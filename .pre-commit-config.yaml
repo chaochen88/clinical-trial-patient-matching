@@ -3,13 +3,13 @@ repos:
     hooks:
       - id: ruff-source-check
         name: Ruff source lint
-        entry: .pixi/envs/default/bin/ruff check src/
+        entry: .pixi/envs/default/bin/ruff check src/ evaluations/
         language: system
         pass_filenames: false
         always_run: true
       - id: ruff-source-format
         name: Ruff source formatting
-        entry: .pixi/envs/default/bin/ruff format --check src/
+        entry: .pixi/envs/default/bin/ruff format --check src/ evaluations/
         language: system
         pass_filenames: false
         always_run: true

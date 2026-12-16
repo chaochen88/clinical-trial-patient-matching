@@ -1,0 +1,17 @@
+{
+  "dataset_version": "synthetic-screening-v1",
+  "description": "Synthetic engineering regression cases, not clinical validation.",
+  "assessment_time": "2021-01-13T23:59:00+00:00",
+  "threshold": 8.5,
+  "cases": [
+    {"id": "inclusion-below", "kind": "inclusion", "value": 7.0, "outcome": "pass", "overall": "potential_candidate"},
+    {"id": "inclusion-above", "kind": "inclusion", "value": 9.0, "outcome": "fail", "overall": "explicit_eligibility_conflict"},
+    {"id": "inclusion-boundary", "kind": "inclusion", "value": 8.5, "outcome": "fail", "overall": "explicit_eligibility_conflict"},
+    {"id": "inclusion-missing", "kind": "inclusion", "value": null, "outcome": "unknown", "overall": "needs_review"},
+    {"id": "inclusion-future", "kind": "inclusion", "value": 7.0, "days_after_cutoff": 1, "outcome": "unknown", "overall": "needs_review"},
+    {"id": "exclusion-present", "kind": "exclusion", "value": 7.0, "outcome": "fail", "overall": "explicit_eligibility_conflict"},
+    {"id": "exclusion-absent", "kind": "exclusion", "value": 9.0, "outcome": "pass", "overall": "potential_candidate"},
+    {"id": "exclusion-boundary", "kind": "exclusion", "value": 8.5, "outcome": "pass", "overall": "potential_candidate"},
+    {"id": "exclusion-missing", "kind": "exclusion", "value": null, "outcome": "unknown", "overall": "needs_review"}
+  ]
+}
