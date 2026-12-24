@@ -6,9 +6,6 @@ import io
 import json
 import os
 import re
-import subprocess
-import sys
-import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -27,6 +24,7 @@ from clinical_trial_patient_matching.assessment.policy import screening_outcome
 from clinical_trial_patient_matching.domain.base import StrictModel
 from clinical_trial_patient_matching.domain.criteria import Rule
 from clinical_trial_patient_matching.domain.identity import digest
+from clinical_trial_patient_matching.infrastructure.access import account, limit_call
 from clinical_trial_patient_matching.infrastructure.environment import load_environment
 from clinical_trial_patient_matching.infrastructure.paths import (
     PROJECT_ROOT,
@@ -38,6 +36,13 @@ from clinical_trial_patient_matching.infrastructure.review_store import (
 )
 from clinical_trial_patient_matching.patients.profiles import Profile
 from clinical_trial_patient_matching.trials.extraction import bullets
+
+ENGINE = digest(
+    {
+        str(p.relative_to(PROJECT_ROOT)): p.read_text()
+        for p in (PROJECT_ROOT / "src/clinical_trial_patient_matching").rglob("*.py")
+    }
+)
 
 STEPS = [
     "Prepare trial information",
@@ -105,6 +110,19 @@ class CoordinatorStore:
                 created_at timestamptz NOT NULL DEFAULT now(),
                 updated_at timestamptz NOT NULL DEFAULT now())""")
 
+            conn.execute("""
+                ALTER TABLE screening.coordinator_jobs
+                ADD COLUMN IF NOT EXISTS owner text NOT NULL DEFAULT 'local',
+                ADD COLUMN IF NOT EXISTS fingerprint text,
+                ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0,
+                ADD COLUMN IF NOT EXISTS heartbeat timestamptz
+            """)
+            conn.execute("""CREATE INDEX IF NOT EXISTS job_lookup
+                ON screening.coordinator_jobs(owner,fingerprint,created_at)""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS screening.daily_usage(
+                username text,kind text,day date DEFAULT CURRENT_DATE,used integer,
+                PRIMARY KEY(username,kind,day))""")
+
     def catalog(self):
         documents = self.data / "patients/documents.jsonl"
         count = 0
@@ -126,7 +144,7 @@ class CoordinatorStore:
             "databases": [
                 {
                     "id": "synthea",
-                    "name": "Synthea · public synthetic patients",
+                    "name": "Synthea Ã‚Â· public synthetic patients",
                     "patients": count,
                     "available": count > 0,
                 }
@@ -246,26 +264,57 @@ class CoordinatorStore:
             criteria=criteria,
         )
 
+    def fingerprint(self, spec):
+        import hashlib
+
+        patients = self.data / "patients"
+        inputs = {}
+        for name in ("documents.jsonl", "models.json", "manifest.json"):
+            path = patients / name
+            if path.exists():
+                with path.open("rb") as stream:
+                    inputs[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+        return digest(
+            [
+                spec.model_dump(),
+                self.load_trial(spec).model_dump(mode="json"),
+                inputs,
+                os.getenv("ANTHROPIC_MODEL") if spec.live_llm else None,
+                ENGINE,
+            ]
+        )
+
     def create(self, spec):
-        self.setup()
-        job_id = str(uuid4())
+        return self.submit(spec)[0]
+
+    def submit(self, spec, force=False):
         if spec.live_llm and not self.catalog()["live_available"]:
             raise ValueError("Live LLM credentials/model are not configured")
-        self.load_trial(spec)  # Validate before accepting paid/background work.
         if not self.catalog()["databases"][0]["available"]:
             raise ValueError("The prepared Synthea database is missing")
+        key = self.fingerprint(spec)
+        job_id = str(uuid4())
         with self.store.connection() as conn:
             conn.execute("SELECT pg_advisory_xact_lock(817401)")
-            active = conn.execute(
-                "SELECT job_id FROM screening.coordinator_jobs "
-                "WHERE status IN ('queued','running') LIMIT 1"
+            prior = conn.execute(
+                """
+                SELECT job_id,status FROM screening.coordinator_jobs
+                WHERE owner=%s AND fingerprint=%s AND NOT cancel_requested
+                AND (status IN ('queued','running') OR
+                    (status='completed' AND NOT %s AND jsonb_array_length(reports)>0))
+                ORDER BY (status='completed'),created_at DESC LIMIT 1
+            """,
+                (account.get(), key, force),
             ).fetchone()
-            if active:
-                raise ReviewConflict("Another screening is active: " + active["job_id"])
+            if prior:
+                return prior["job_id"], prior["status"], True
             conn.execute(
-                "INSERT INTO screening.coordinator_jobs(job_id,spec,steps) "
-                "VALUES (%s,%s,%s)",
+                "INSERT INTO screening.coordinator_jobs"
+                "(owner,fingerprint,job_id,spec,steps) "
+                "VALUES (%s,%s,%s,%s,%s)",
                 (
+                    account.get(),
+                    key,
                     job_id,
                     Jsonb(spec.model_dump()),
                     Jsonb(
@@ -281,7 +330,7 @@ class CoordinatorStore:
                     ),
                 ),
             )
-        return job_id
+        return job_id, "queued", False
 
     def get(self, job_id):
         with self.store.connection() as conn:
@@ -355,34 +404,13 @@ class CoordinatorStore:
             if row["status"] in TERMINAL:
                 raise ReviewConflict("This screening is already finished")
             conn.execute(
-                "UPDATE screening.coordinator_jobs SET cancel_requested=true,"
+                "UPDATE screening.coordinator_jobs SET cancel_requested=true, "
+                "status=CASE WHEN status='queued' "
+                "THEN 'cancelled' ELSE status END,"
                 "message='Cancellation requested; finishing the active operation',"
                 "updated_at=now() WHERE job_id=%s",
                 (job_id,),
             )
-
-    def launch(self, job_id):
-        directory = self.data / "runs/coordinator" / job_id
-        directory.mkdir(parents=True, exist_ok=True)
-        with (directory / "worker.log").open("ab") as log:
-            try:
-                process = subprocess.Popen(
-                    [sys.executable, "-m", __name__, "--worker", job_id],
-                    cwd=self.root,
-                    stdout=log,
-                    stderr=subprocess.STDOUT,
-                    start_new_session=True,
-                )
-                self.update(job_id, worker_pid=process.pid)
-                threading.Thread(target=process.wait, daemon=True).start()
-            except OSError:
-                self.update(
-                    job_id,
-                    status="failed",
-                    error="Unable to start worker",
-                    message="Worker could not start",
-                )
-                raise
 
 
 def retrieve_candidates(service, spec, trial, directory):
@@ -458,6 +486,11 @@ def run_job(service, job_id, retriever=retrieve_candidates):
             if row["status"] in TERMINAL:
                 return
             spec = ScreeningRequest.model_validate(row["spec"])
+            if (
+                row.get("fingerprint")
+                and service.fingerprint(spec) != row["fingerprint"]
+            ):
+                raise ValueError("Inputs changed after submission")
             steps = row["steps"]
             directory = service.data / "runs/coordinator" / job_id
             directory.mkdir(parents=True, exist_ok=True)
@@ -594,6 +627,7 @@ def run_job(service, job_id, retriever=retrieve_candidates):
                             service.record_progress(
                                 job_id, 3, f"AI model {model_name}: {action}"
                             )
+                            limit_call(service.store, row["owner"], "ai")
                             return base_interpreter(context, feedback)
                     else:
                         service.record_progress(

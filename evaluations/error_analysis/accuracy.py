@@ -7,7 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 from clinical_trial_patient_matching.domain.identity import digest
-from evaluations.datasets.criteria import sentences
+from evaluations.datasets.criterion_annotations import sentences
 from evaluations.error_analysis.reporting import read_jsonl, summarize
 
 

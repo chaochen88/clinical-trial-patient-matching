@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from evaluations.datasets.criteria import prepare_release
+from evaluations.datasets.criterion_annotations import prepare_release
 
 
 def main():

@@ -1,0 +1,90 @@
+name: matching
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+x-app: &app
+  <<: *defaults
+  build: ..
+  image: screening:local
+  init: true
+  environment: &env
+    SCREENING_ENV: production
+    DATABASE_URL: postgresql://screening:${DB_PASSWORD:?}@db/screening
+    AACT_DATABASE_URL: postgresql://reader:${READER_PASSWORD:?}@aact/aact
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+    AI_LIMIT: ${AI_LIMIT:-100}
+    JOBS_LIMIT: ${JOBS_LIMIT:-30}
+    OMP_NUM_THREADS: "2"
+  volumes:
+    - ${DATA_ROOT:?}/data:/data
+    - ${DATA_ROOT:?}/cache:/cache
+  depends_on:
+    db: {condition: service_healthy}
+    aact: {condition: service_healthy}
+services:
+  db:
+    <<: *defaults
+    image: postgres:16
+    environment:
+      POSTGRES_DB: screening
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?}
+      APP_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - ${DATA_ROOT}/db:/var/lib/postgresql/data
+      - ./roles.sh:/docker-entrypoint-initdb.d/roles.sh:ro
+    healthcheck: &check
+      test: ["CMD-SHELL","pg_isready -U postgres -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  aact:
+    <<: *defaults
+    image: postgres:16
+    shm_size: 1gb
+    environment:
+      POSTGRES_DB: aact
+      POSTGRES_PASSWORD: ${AACT_PASSWORD:?}
+      APP_PASSWORD: ${READER_PASSWORD:?}
+    volumes:
+      - ${DATA_ROOT}/aact:/var/lib/postgresql/data
+      - ./roles.sh:/docker-entrypoint-initdb.d/roles.sh:ro
+    healthcheck: *check
+  migrate:
+    <<: *app
+    command: [clinical-screening, init]
+    restart: "no"
+  api:
+    <<: *app
+    environment:
+      <<: *env
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      COORDINATOR_PASSWORD: ${COORDINATOR_PASSWORD:?}
+      SITE_ORIGIN: ${SITE_ORIGIN:?}
+    depends_on: &deps
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://localhost:8010/health',timeout=4)"]
+      interval: 20s
+      timeout: 6s
+      retries: 4
+  worker:
+    <<: *app
+    command: [python, -m, clinical_trial_patient_matching.workers.queue_worker]
+    depends_on: *deps
+    stop_grace_period: 60s
+  caddy:
+    <<: *defaults
+    image: caddy:2-alpine
+    environment:
+      SITE: ${SITE:-:80}
+    ports:
+      - "${BIND:-127.0.0.1}:${HTTP_PORT:-8080}:80"
+      - "${BIND:-127.0.0.1}:${HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./${CADDY_CONFIG:-Caddyfile}:/etc/caddy/Caddyfile:ro
+      - ${DATA_ROOT}/tls:/data
+    depends_on:
+      api: {condition: service_healthy}

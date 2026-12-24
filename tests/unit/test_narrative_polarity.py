@@ -4,8 +4,8 @@ import pytest
 from pydantic import ValidationError
 
 from clinical_trial_patient_matching.assessment.engine import NarrativeInterpretation
-from clinical_trial_patient_matching.workers.coordinator import screening_outcome
-from evaluations.experiments.coordinator import run_coordinator_case
+from clinical_trial_patient_matching.workers.screening_jobs import screening_outcome
+from evaluations.experiments.assessment_adapter import run_coordinator_case
 
 
 def case(kind="exclusion", predicate="Active infection"):

@@ -1,0 +1,13 @@
+https://{$SITE} {
+    tls {
+        issuer acme {
+            dir https://acme-v02.api.letsencrypt.org/directory
+            profile shortlived
+        }
+    }
+    encode gzip
+    request_body {
+        max_size 1MB
+    }
+    reverse_proxy api:8010
+}

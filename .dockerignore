@@ -1,0 +1,10 @@
+**
+!src/
+!src/**
+!evaluations/
+!evaluations/**
+!pyproject.toml
+!pixi.lock
+**/__pycache__/
+**/*.pyc
+**/.env*

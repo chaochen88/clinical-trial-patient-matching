@@ -47,6 +47,11 @@ correction editor is not yet part of the web interface.
   record provenance; accepting a report does not override clinical findings.
 - Use the same patient-screening service for coordinator jobs, review reassessment
   and engine evaluation.
+- Provide a read-only patient assistant for EHR summaries, specific record lookup,
+  and explanations of a selected patient's screening report. Preserve source
+  dates, identifiers and quotes; AI statements must reference supplied evidence.
+  Missing records must not become negative diagnoses. Source-record viewing must
+  work without AI credentials, and generated answers must be clearly labeled.
 
 ## Quality requirements
 

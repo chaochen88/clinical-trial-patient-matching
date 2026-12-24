@@ -5,8 +5,8 @@ import json
 import pytest
 
 from clinical_trial_patient_matching.domain.identity import digest
-from evaluations.experiments import screening
-from evaluations.experiments.coordinator import run_coordinator_case
+from evaluations.experiments import run_evaluation as screening
+from evaluations.experiments.assessment_adapter import run_coordinator_case
 
 
 def test_recorded_evaluation_uses_frozen_inputs_without_provider_calls(

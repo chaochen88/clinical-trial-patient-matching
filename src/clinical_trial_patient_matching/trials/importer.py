@@ -69,7 +69,7 @@ def main():
         from clinical_trial_patient_matching.infrastructure.review_store import (
             ReviewStore,
         )
-        from clinical_trial_patient_matching.workers.coordinator import (
+        from clinical_trial_patient_matching.workers.screening_jobs import (
             CoordinatorStore,
             ScreeningRequest,
         )

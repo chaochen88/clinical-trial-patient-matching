@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from clinical_trial_patient_matching.api.review import create_app
+from clinical_trial_patient_matching.api.app import create_app
 from clinical_trial_patient_matching.assessment.engine import Criterion, Trial
 from clinical_trial_patient_matching.domain.criteria import Rule
 from clinical_trial_patient_matching.infrastructure.environment import load_environment
@@ -31,7 +31,7 @@ from clinical_trial_patient_matching.review.workflow import (
     execute_run,
     initial_review_state,
 )
-from evaluations.datasets.review import (
+from evaluations.datasets.annotation_review import (
     reference_cases,
     reference_review,
 )

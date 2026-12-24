@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from clinical_trial_patient_matching.api.review import create_app
+from clinical_trial_patient_matching.api.app import create_app
 from clinical_trial_patient_matching.assessment.engine import Criterion, Trial
 from clinical_trial_patient_matching.domain.criteria import Rule
 from clinical_trial_patient_matching.infrastructure.environment import load_environment
@@ -20,7 +20,7 @@ from clinical_trial_patient_matching.patients.profiles import (
     linked_fact,
 )
 from clinical_trial_patient_matching.retrieval.documents import build_document
-from clinical_trial_patient_matching.workers.coordinator import (
+from clinical_trial_patient_matching.workers.screening_jobs import (
     CoordinatorStore,
     ScreeningRequest,
     export_csv,
@@ -148,10 +148,9 @@ def service(tmp_path):
 
 @pytest.fixture
 def client(service, monkeypatch):
-    import clinical_trial_patient_matching.api.coordinator as routes
+    import clinical_trial_patient_matching.api.screening_routes as routes
 
     monkeypatch.setattr(routes, "CoordinatorStore", lambda store: service)
-    monkeypatch.setattr(service, "launch", lambda job_id: None)
     return TestClient(create_app(service.store))
 
 
@@ -204,7 +203,7 @@ def test_start_progress_results_csv_and_persistent_reload(client, service):
 
 
 def test_progress_is_bounded_deduplicated_and_stops_on_cancellation(service):
-    from clinical_trial_patient_matching.workers.coordinator import JobCancelled
+    from clinical_trial_patient_matching.workers.screening_jobs import JobCancelled
 
     job_id = service.create(spec())
     for index in range(12):
@@ -226,7 +225,7 @@ def test_progress_is_bounded_deduplicated_and_stops_on_cancellation(service):
 def test_progress_reports_real_ai_interpretation_without_source_text(
     service, monkeypatch
 ):
-    import clinical_trial_patient_matching.workers.coordinator as coordinator
+    import clinical_trial_patient_matching.workers.screening_jobs as coordinator
 
     trial_path = service.data / "trials" / f"{TRIAL_ID}-trial.json"
     trial = Trial.model_validate_json(trial_path.read_text())
@@ -283,10 +282,9 @@ def test_invalid_inputs_and_duplicate_active_run(client):
         client.post("/api/coordinator/jobs", json=spec().model_dump()).status_code
         == 202
     )
-    assert (
-        client.post("/api/coordinator/jobs", json=spec().model_dump()).status_code
-        == 409
-    )
+    response = client.post("/api/coordinator/jobs", json=spec().model_dump())
+    assert response.json()["reused"]
+    assert response.json()["status"] == "queued"
 
 
 def test_cancel_prevents_publication(client, service):
@@ -347,3 +345,32 @@ def test_historical_assumed_pass_is_unresolved_in_api_and_csv(client, service):
     records = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))
     assert records[0]["clinical_status"] == "unknown"
     assert records[0]["screening_outcome"] == "unknown"
+
+
+def test_queue_recovery_and_reuse(service):
+    from clinical_trial_patient_matching.workers.queue_worker import consume
+
+    first = service.create(spec())
+    other = service.create(spec().model_copy(update={"patient_limit": 1}))
+    assert first != other
+    service.update(first, status="running")
+    assert consume(service, run_fixture)
+    assert service.submit(spec()) == (first, "completed", True)
+    assert service.submit(spec(), True)[0] != first
+    assert consume(service, run_fixture)
+    assert service.get(other)["status"] == "completed"
+
+
+def test_production_access(monkeypatch, service):
+    monkeypatch.setenv("SCREENING_ENV", "production")
+    monkeypatch.setenv("ADMIN_PASSWORD", "a" * 32)
+    monkeypatch.setenv("COORDINATOR_PASSWORD", "c" * 32)
+    monkeypatch.setenv("SITE_ORIGIN", "https://demo.example")
+    client = TestClient(create_app(service.store))
+    assert client.get("/").status_code == 401
+    client.auth = ("coordinator", "c" * 32)
+    assert client.get("/").status_code == 200
+    assert client.get("/runs").status_code == 403
+    assert client.post("/api/coordinator/jobs").status_code == 403
+    key = service.create(spec())
+    assert client.get("/api/coordinator/jobs/" + key).status_code == 404

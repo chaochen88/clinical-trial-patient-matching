@@ -14,7 +14,7 @@ import pytest
         "clinical_trial_patient_matching.trials.importer",
         "clinical_trial_patient_matching.trials.extraction",
         "clinical_trial_patient_matching.assessment.engine",
-        "evaluations.experiments.screening",
+        "evaluations.experiments.run_evaluation",
     ],
 )
 def test_help_from_another_working_directory(module, tmp_path):

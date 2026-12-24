@@ -1,4 +1,4 @@
-"""Local coordinator API. Bind to localhost; no production auth is implied."""
+"""Coordinator API with deployment access controls."""
 
 from fastapi import FastAPI, HTTPException
 from pydantic import Field
@@ -26,9 +26,11 @@ class ScoreSubmission(StrictModel):
 def create_app(store=None):
     store = store or ReviewStore()
     app = FastAPI(title="Clinical trial patient screening", version="0.2.0")
-    from clinical_trial_patient_matching.api.coordinator import mount_coordinator
+    from clinical_trial_patient_matching.api.screening_routes import mount_coordinator
+    from clinical_trial_patient_matching.infrastructure.access import protect
 
-    mount_coordinator(app, store)
+    protect(app)
+    service = mount_coordinator(app, store)
 
     @app.get("/health")
     def health():
@@ -39,6 +41,14 @@ def create_app(store=None):
         try:
             with store.connection() as conn:
                 conn.execute("SELECT 1")
+                import os
+
+                if os.getenv("SCREENING_ENV") == "production":
+                    conn.execute("SELECT 1 FROM screening.coordinator_jobs LIMIT 1")
+                    service.postgres_trials("NCT00000001")
+                    for name in ("models.json", "documents.jsonl"):
+                        if not (service.data / "patients" / name).stat().st_size:
+                            raise RuntimeError
         except Exception as error:
             raise HTTPException(503, "Database unavailable") from error
         return {"status": "ready"}

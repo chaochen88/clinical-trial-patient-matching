@@ -11,7 +11,7 @@ from clinical_trial_patient_matching.domain.identity import digest
 from clinical_trial_patient_matching.infrastructure.environment import load_environment
 from clinical_trial_patient_matching.infrastructure.paths import data_directory
 from evaluations.error_analysis.reporting import read_jsonl, summarize
-from evaluations.experiments.coordinator import VERSION, run_coordinator_case
+from evaluations.experiments.assessment_adapter import VERSION, run_coordinator_case
 
 
 def load_cases(dataset, split, max_patients=None):
@@ -100,7 +100,9 @@ def main():
         "repair_limit": 1,
         "engine_source_hash": digest(Path(engine.__file__).read_text(encoding="utf-8")),
         "adapter_source_hash": digest(
-            Path(__file__).with_name("coordinator.py").read_text(encoding="utf-8")
+            Path(__file__)
+            .with_name("assessment_adapter.py")
+            .read_text(encoding="utf-8")
         ),
         "scope": "Pre-review criterion interpretation; retrieval and clinical "
         "validation are evaluated separately",

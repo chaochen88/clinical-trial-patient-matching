@@ -54,13 +54,16 @@ def main():
     cancel = commands.add_parser("cancel")
     cancel.add_argument("run_id")
     serve = commands.add_parser("serve")
+    serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8010)
     commands.add_parser("export-scores")
     args = parser.parse_args()
     store = ReviewStore()
     if args.command == "init":
         store.setup()
-        from clinical_trial_patient_matching.workers.coordinator import CoordinatorStore
+        from clinical_trial_patient_matching.workers.screening_jobs import (
+            CoordinatorStore,
+        )
 
         CoordinatorStore(store).setup()
         with review_runtime(store):
@@ -118,11 +121,21 @@ def main():
         store.cancel(args.run_id)
         print("Cancelled; partial work retained.")
     elif args.command == "serve":
+        import os
+        import threading
+
         import uvicorn
 
-        from clinical_trial_patient_matching.api.review import create_app
+        from clinical_trial_patient_matching.api.app import create_app
+        from clinical_trial_patient_matching.workers.queue_worker import (
+            serve as consume,
+        )
 
-        uvicorn.run(create_app(store), host="127.0.0.1", port=args.port)
+        if os.getenv("SCREENING_ENV") != "production":
+            if args.host != "127.0.0.1":
+                parser.error("Public binding requires production access controls")
+            threading.Thread(target=consume, args=(store,), daemon=True).start()
+        uvicorn.run(create_app(store), host=args.host, port=args.port)
     elif args.command == "export-scores":
         from clinical_trial_patient_matching.infrastructure.observability import (
             ReviewTelemetry,

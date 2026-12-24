@@ -10,6 +10,10 @@ flowchart TD
     AACT[(AACT read-only database)] --> TS[Frozen trial criteria]
     UI[Coordinator workspace] --> API[FastAPI]
     API --> JOB[Persistent screening job]
+    API --> ASSIST[Read-only patient assistant]
+    PI --> ASSIST
+    REPORT --> ASSIST
+    ASSIST --> QA[Optional Claude answer with validated source identifiers]
     TS --> JOB
     JOB --> RET[Hybrid patient retrieval and reranking]
     PI --> RET
@@ -43,7 +47,39 @@ Offline datasets, experiments and error analysis live in `evaluations/`. Tests
 exercise supported capabilities rather than development milestones. Production
 code does not import evaluation implementations.
 
+## Module naming
+
+Module filenames describe their responsibility so editor tabs distinguish the
+live application from offline evaluation:
+
+| Module | Purpose |
+|---|---|
+| `api/app.py` | FastAPI application factory and review endpoints |
+| `api/screening_routes.py` | Coordinator workspace and screening HTTP endpoints |
+| `api/assistant_routes.py` | Patient-assistant HTTP endpoints |
+| `workers/screening_jobs.py` | Screening job storage and execution |
+| `application/patient_assistant.py` | Patient evidence retrieval and AI answers |
+| `application/screening.py` | Shared patient assessment service |
+| `domain/criteria.py` | Core criteria and rule contracts |
+| `evaluations/experiments/assessment_adapter.py` | Adapt benchmark cases to the assessment engine |
+| `evaluations/experiments/run_evaluation.py` | Execute offline evaluation runs |
+| `evaluations/datasets/criterion_annotations.py` | Prepare criterion annotation datasets |
+| `evaluations/datasets/annotation_review.py` | Synthetic review reference cases and provenance |
+
+Use `pixi run evaluate` for offline evaluation. HTTP URLs and the coordinator
+page filename remain the same.
+
 ## Data and configuration
+
+The patient assistant loads one versioned profile by a validated patient ID.
+It retrieves a bounded set of matching facts with original quotes and dates;
+overview requests diversify by concept and record type. An optional selected
+screening job contributes only that patient's report. Claude receives this
+evidence through structured output; statements with unknown citation IDs are
+rejected. Citation validation establishes source identity, not clinical truth.
+The assistant cannot write records or change screening decisions. Questions are
+independent and are not persisted as chat history. Its existing Anthropic
+configuration is shared with screening; record viewing needs no model call.
 
 `DATABASE_URL` identifies application persistence. `AACT_DATABASE_URL` identifies
 the read-only trial source. `SCREENING_DATA_DIR` contains:

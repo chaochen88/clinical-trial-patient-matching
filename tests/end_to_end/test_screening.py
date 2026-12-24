@@ -168,7 +168,7 @@ def test_failed_evidence_is_transformed_before_aggregation():
 
 @pytest.mark.parametrize("kind", ["inclusion", "exclusion"])
 def test_narrative_evaluator_and_application_agree_with_recorded_response(kind):
-    from evaluations.experiments.coordinator import (
+    from evaluations.experiments.assessment_adapter import (
         adapt_case,
         run_coordinator_case,
     )

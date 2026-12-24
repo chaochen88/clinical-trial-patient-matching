@@ -7,7 +7,7 @@ import duckdb
 import pytest
 
 from evaluations.error_analysis.compare import compare
-from evaluations.experiments.coordinator import (
+from evaluations.experiments.assessment_adapter import (
     adapt_case,
     released_trialgpt,
     run_coordinator_case,

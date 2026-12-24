@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from evaluations.datasets.criteria import (
+from evaluations.datasets.criterion_annotations import (
     bootstrap,
     evidence_metrics,
     score_rows,

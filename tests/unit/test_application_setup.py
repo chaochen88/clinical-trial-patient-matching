@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-from clinical_trial_patient_matching.api.review import create_app
+from clinical_trial_patient_matching.api.app import create_app
 from clinical_trial_patient_matching.infrastructure import paths
-from clinical_trial_patient_matching.workers import coordinator
+from clinical_trial_patient_matching.workers import screening_jobs as coordinator
 
 
 def test_configured_data_location_is_independent_of_process_directory(

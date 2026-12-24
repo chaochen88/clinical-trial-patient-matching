@@ -19,7 +19,7 @@ from clinical_trial_patient_matching.patients.profiles import (
     build_profile,
     linked_fact,
 )
-from evaluations.datasets.criteria import (
+from evaluations.datasets.criterion_annotations import (
     INPUT_FIELDS,
     map_label,
     sentence_ids,

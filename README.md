@@ -9,6 +9,14 @@ persistence, durable review and correction, and a command-line interface.
 Deterministic rules are the default. Narrative model interpretation is optional;
 missing or conflicting evidence remains unresolved.
 
+## Deployment
+
+See the [EC2 runbook](deployment/README.md) for Docker, access controls,
+database import, backups, and verification. The local server runs a queue
+consumer in the background. Production runs the same consumer separately.
+Matching requests join active jobs or reuse completed reports. Select **Run
+again** to bypass saved results.
+
 ## Start
 
 Use the Linux Pixi environment, such as WSL 2 with Docker Desktop.
@@ -27,6 +35,20 @@ has been retained under `data/patients/` and `data/trials/`.
 
 See [Setup and data import](docs/runbooks/local-development.md) for the full
 procedure and configuration.
+
+## Patient assistant
+
+Use the **Patient assistant** panel to select an imported patient and search their
+records, or choose **Ask about patient** in screening results to include that
+patient's screening evidence. Record viewing works without an AI key. Enable
+**Use AI to explain the records** for source-linked answers using the configured
+`ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL`. This may incur provider usage charges.
+
+Try "Show me an EHR summary", "What was their latest HbA1c?", or
+"Why was this patient excluded?" when a screening run is selected. Answers use
+a bounded selection of imported evidence, not a complete clinical EHR. Every AI
+statement references source records for review. Questions are independent; chat
+history is not stored or sent to the model.
 
 ## Commands
 
@@ -59,4 +81,4 @@ use `TEST_DATABASE_URL`, which must differ from `DATABASE_URL`.
 - [Evaluation workflow](docs/workflows/evaluation.md)
 
 Screening supports coordinator review; it does not authorize enrollment. The
-current server binds to localhost and has no production authentication layer.
+development server is restricted to localhost. Use the production stack for hosted access.

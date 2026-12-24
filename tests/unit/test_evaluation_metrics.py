@@ -2,7 +2,7 @@
 
 import pytest
 
-from evaluations.datasets.criteria import (
+from evaluations.datasets.criterion_annotations import (
     INPUT_FIELDS,
     bootstrap,
     evidence_metrics,
