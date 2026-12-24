@@ -11,7 +11,7 @@ deployment/.env and recreate the API to revoke credentials.
 
 From WSL run `~/.local/bin/aws login --remote --profile matching --region us-east-2`.
 Verify the intended account with `~/.local/bin/aws sts get-caller-identity --profile matching --region us-east-2`.
-Run `bash deployment/launch.sh` once. This creates a billable t3a.large in
+Run `bash deployment/launch.sh` once. This creates a billable m7i-flex.large in
 the default VPC with an encrypted 60 GiB root disk, a local SSH key, an EC2
 key pair and an SSH-only security group restricted to the current IP.
 Record the instance ID and group ID. Look up its public IPv4 after startup.
@@ -68,7 +68,11 @@ bash check.sh
 The initial listener is loopback only. Use an SSH tunnel with
 `-L 8080:localhost:8080` and visit http://localhost:8080. Use the generated
 admin or coordinator password. Search a known AACT trial and run a one-patient
-screening without live AI. The first retrieval downloads the pinned models.
+screening without live AI. The first retrieval downloads the pinned models. To use an existing cache,
+copy the two matching revision directories with symlinks dereferenced into
+/srv/matching/cache/hub under their original models--*/snapshots/ paths.
+Give UID 10001 read access and set HF_HUB_OFFLINE=1 in deployment/.env before
+recreating the worker.
 Check a duplicate joins or reuses the job, a different trial queues, and
 Run again bypasses completed results. Stop the worker mid-run and restart it.
 The database lock releases on disconnection and the next worker resumes from

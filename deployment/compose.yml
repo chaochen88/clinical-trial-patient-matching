@@ -72,6 +72,9 @@ services:
       retries: 4
   worker:
     <<: *app
+    environment:
+      <<: *env
+      HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-0}
     command: [python, -m, clinical_trial_patient_matching.workers.queue_worker]
     depends_on: *deps
     stop_grace_period: 60s
