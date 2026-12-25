@@ -37,6 +37,7 @@ def mount_coordinator(app, store):
     def catalog():
         return {
             **service.catalog(),
+            "sessions": os.getenv("SCREENING_ENV") == "production",
             "environment": os.getenv("SCREENING_ENV", "local"),
         }
 

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · Clinical Trial &amp; Patient Matching</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f2f7f5;color:#17352d;font:16px/1.5 system-ui,sans-serif}
+main{width:min(92%,420px);background:white;padding:32px;border-radius:16px;border:1px solid #dbe6e1;box-shadow:0 12px 50px #163c3210}
+h1{font-size:26px;line-height:1.2}strong{color:#137d68;font-size:14px}label{display:block;margin:18px 0 6px;font-weight:600;font-size:14px}
+input,button{width:100%;border-radius:8px;padding:12px;font:inherit;border:1px solid #c7d9d0}
+button{background:#137d68;color:white;margin-top:24px;font-weight:600;cursor:pointer}
+p{font-size:14px;color:#537168}#error{color:#973427}
+</style>
+</head>
+<body>
+<main>
+<strong>Clinical Trial &amp; Patient Matching</strong>
+<h1>Sign in</h1>
+<p id="notice">You’ll be signed out after 30 minutes of inactivity.</p>
+<form id="login" method="post">
+<label for="username">Username</label>
+<input id="username" name="username" autocomplete="username" required autofocus>
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required>
+<button>Sign in</button>
+<p role="alert" id="error"></p>
+</form>
+</main>
+<script>
+if(location.search==='?expired')document.getElementById('notice').textContent='Your session ended. Sign in again to continue.';
+const form=document.getElementById('login');
+form.onsubmit=async event=>{
+  event.preventDefault();
+  const error=document.getElementById('error');
+  error.textContent='';
+  try{
+    const response=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+    if(response.ok){location.replace('/');return;}
+    error.textContent=response.status===401?'Check your username and password.':'Unable to sign in. Please try again.';
+  }catch{error.textContent='Cannot reach the server. Please try again.';}
+};
+</script>
+</body>
+</html>

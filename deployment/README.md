@@ -3,8 +3,10 @@
 Use Ubuntu 24.04 x86-64 with Docker Engine and Compose v2. This setup is for
 one synthetic Synthea collection and one coordinator account. All signed-in
 users can see that collection. The admin account can see every screening and
-use the review API. HTTP Basic credentials are cached by the browser. Use a
-private browser window and close it to end a session. Rotate passwords in
+use the review API. Sign in on the web page and use Sign out to revoke access.
+Sessions expire after 30 inactive minutes. Automatic polling does not extend
+a session. Active tabs share a session. Sessions live in the single API
+process and end on restart. Screening jobs continue independently. Rotate passwords in
 deployment/.env and recreate the API to revoke credentials.
 
 ## Launch and prepare

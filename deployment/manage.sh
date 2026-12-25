@@ -49,9 +49,7 @@ case "${1:-}" in
   check)
     dc ps
     df -h "$root"
-    dc exec -T api python -c 'import os,base64,urllib.request as u
-auth=base64.b64encode(("admin:"+os.environ["ADMIN_PASSWORD"]).encode()).decode()
-print(u.urlopen(u.Request("http://localhost:8010/ready",headers={"Authorization":"Basic "+auth}),timeout=15).read())'
+    bash check.sh
     dc exec -T db psql -U postgres -d screening -c 'SELECT status, count(*),max(heartbeat) FROM screening.coordinator_jobs GROUP BY status; SELECT * FROM screening.daily_usage WHERE day=current_date;' ;;
   *) echo "Use prepare, import, backup, restore or check" >&2; exit 2 ;;
 esac

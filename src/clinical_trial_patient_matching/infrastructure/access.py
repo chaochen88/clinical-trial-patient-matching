@@ -1,11 +1,13 @@
 """Authenticated single-site access with per-account screening history."""
 
-import base64
 import os
 import secrets
 from contextvars import ContextVar
+from pathlib import Path
+from time import monotonic
 
-from fastapi.responses import JSONResponse
+from fastapi import Request
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 account = ContextVar("account", default="local")
 
@@ -21,27 +23,82 @@ def protect(app):
         raise RuntimeError("Set distinct generated credentials")
     origin = os.environ["SITE_ORIGIN"]
 
+    # One API process per deployment. Restarting it revokes all sessions.
+    sessions = {}
+    secure = origin.startswith("https://")
+    cookie = "__Host-screening" if secure else "screening"
+    timeout = 30 * 60
+
+    @app.get("/login", include_in_schema=False)
+    async def login_page():
+        return FileResponse(Path(__file__).parents[1] / "api/static/login.html")
+
+    @app.post("/login", include_in_schema=False)
+    async def login(request: Request):
+        try:
+            body = await request.json()
+            name = body["username"]
+            password = body["password"].encode()
+            valid = (
+                isinstance(name, str)
+                and name in passwords
+                and secrets.compare_digest(password, passwords[name].encode())
+            )
+        except (ValueError, AttributeError, TypeError, KeyError):
+            valid = False
+        if not valid:
+            return JSONResponse({"detail": "Invalid credentials"}, 401)
+        now = monotonic()
+        for key, (_, expiry) in list(sessions.items()):
+            if expiry <= now:
+                sessions.pop(key, None)
+        sessions.pop(request.cookies.get(cookie), None)
+        key = secrets.token_urlsafe(32)
+        sessions[key] = (name, now + timeout)
+        response = JSONResponse({"username": name})
+        response.set_cookie(
+            cookie, key, secure=secure, httponly=True, samesite="strict"
+        )
+        return response
+
     @app.middleware("http")
+    async def privacy(request, call_next):
+        response = await authorize(request, call_next)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Frame-Options"] = "DENY"
+        return response
+
     async def authorize(request, call_next):
         path = request.url.path
-        if path == "/health":
+        if (
+            request.method not in ("GET", "HEAD")
+            and request.headers.get("origin") != origin
+        ):
+            return JSONResponse({"detail": "Invalid origin"}, 403)
+        if path in ("/health", "/login"):
             return await call_next(request)
-        auth = request.headers.get("authorization", "").encode()
-        user = next(
-            (
-                name
-                for name, pwd in passwords.items()
-                if secrets.compare_digest(
-                    auth, b"Basic " + base64.b64encode(f"{name}:{pwd}".encode())
-                )
-            ),
-            None,
-        )
-        if not user:
+        key = request.cookies.get(cookie)
+        now = monotonic()
+        user, expiry = sessions.get(key, (None, 0))
+        if not user or now >= expiry:
+            sessions.pop(key, None)
+            if path in ("/", "/coordinator"):
+                return RedirectResponse("/login", 303)
+            return JSONResponse({"detail": "Login required"}, 401)
+        if path == "/logout" and request.method == "POST":
+            sessions.pop(key, None)
+            response = JSONResponse({"signed_out": True})
+            response.delete_cookie(
+                cookie, secure=secure, httponly=True, samesite="strict"
+            )
+            return response
+        if path == "/session" and request.method in ("POST", "GET"):
+            # Only the browser's user activity handler posts here. Polling never renews.
+            if request.method == "POST":
+                expiry = now + timeout
+                sessions[key] = (user, expiry)
             return JSONResponse(
-                {"detail": "Login required"},
-                401,
-                headers={"WWW-Authenticate": 'Basic realm="Screening"'},
+                {"remaining_ms": int((expiry - now) * 1000), "username": user}
             )
         if (
             user != "admin"
@@ -49,17 +106,9 @@ def protect(app):
             and not path.startswith("/api/")
         ):
             return JSONResponse({"detail": "Administrator required"}, 403)
-        if (
-            request.method not in ("GET", "HEAD")
-            and request.headers.get("origin") != origin
-        ):
-            return JSONResponse({"detail": "Invalid origin"}, 403)
         token = account.set(user)
         try:
-            response = await call_next(request)
-            response.headers["Cache-Control"] = "no-store"
-            response.headers["X-Frame-Options"] = "DENY"
-            return response
+            return await call_next(request)
         finally:
             account.reset(token)
 

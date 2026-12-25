@@ -366,9 +366,16 @@ def test_production_access(monkeypatch, service):
     monkeypatch.setenv("ADMIN_PASSWORD", "a" * 32)
     monkeypatch.setenv("COORDINATOR_PASSWORD", "c" * 32)
     monkeypatch.setenv("SITE_ORIGIN", "https://demo.example")
-    client = TestClient(create_app(service.store))
-    assert client.get("/").status_code == 401
-    client.auth = ("coordinator", "c" * 32)
+    client = TestClient(create_app(service.store), base_url="https://demo.example")
+    assert client.get("/").url.path == "/login"
+    assert (
+        client.post(
+            "/login",
+            headers={"Origin": "https://demo.example"},
+            json={"username": "coordinator", "password": "c" * 32},
+        ).status_code
+        == 200
+    )
     assert client.get("/").status_code == 200
     assert client.get("/runs").status_code == 403
     assert client.post("/api/coordinator/jobs").status_code == 403

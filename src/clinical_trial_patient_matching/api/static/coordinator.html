@@ -13,7 +13,7 @@
 <div class="shell">
 <aside class="sidebar"><div class="brand"><span class="brandmark">✚</span>Clinical Trial &amp; Patient Matching</div><div class="side-nav"><div class="side-label">Workspace</div><span class="nav-active">Patient screening</span></div><div class="history-section"><div class="side-label">Recent screenings</div><div id="history" class="recent"><small>No screenings yet</small></div></div><div class="side-note">PostgreSQL / AACT<br>Synthea patient collection<br><br>Coordinator workspace<br>Retrospective screening</div></aside>
 <main class="workspace">
-<div class="topline"><span class="crumb">Coordinator workspace / Patient screening</span><span class="local" id="environment" hidden></span></div>
+<div class="topline"><span class="crumb">Coordinator workspace / Patient screening</span><div><span class="local" id="environment" hidden></span> <button type="button" class="secondary" id="logout" hidden>Sign out</button></div></div>
 <div class="heading"><div><h1>Find the right patients.</h1><p class="intro">Select a trial, screen your patient collection, and review the evidence.</p></div></div>
 <p id="reuse" class="help" role="status"></p><div id="error" class="error" role="alert" hidden></div>
 <section class="panel" aria-labelledby="setup-title"><div class="panel-head"><div><div class="step-label">Screening setup</div><h2 id="setup-title">Start a new screening</h2></div><span id="data-badge" class="status">Connecting</span></div>
@@ -37,7 +37,59 @@ const $=id=>document.getElementById(id), terminal=new Set(['completed','failed',
 let activeJob=null,timer=null,catalog=null,pollFailures=0;
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;}
 function showError(message){$('error').textContent=message;$('error').hidden=!message;}
-async function api(path,options){const response=await fetch(path,options);let body;try{body=await response.json();}catch{throw Error('The server returned an unexpected response.');}if(!response.ok){const detail=Array.isArray(body.detail)?body.detail.map(x=>x.msg).join('; '):body.detail;const error=Error(detail||'Request failed');error.status=response.status;throw error;}return body;}
+function endSession(expired=true){
+  document.body.replaceChildren();
+  location.replace(expired?'/login?expired':'/login');
+}
+function startSession(){
+  let timer,lastSent=0,username,version=0;
+  const channel=window.BroadcastChannel?new BroadcastChannel('screening-access'):null;
+  if(channel)channel.onmessage=()=>endSession(false);
+  async function sync(activity=false){
+    const current=++version;
+    try{
+      const response=await fetch('/session',{method:activity?'POST':'GET',cache:'no-store'});
+      if(!response.ok)return endSession();
+      const data=await response.json();
+      if(current!==version)return;
+      if(username&&username!==data.username)return endSession();
+      username=data.username;
+      clearTimeout(timer);
+      timer=setTimeout(()=>{
+        document.querySelector('.shell').hidden=true;
+        sync();
+      },data.remaining_ms+50);
+      document.querySelector('.shell').hidden=false;
+    }catch{endSession();}
+  }
+  function activity(event){
+    if(!event.isTrusted||document.hidden||Date.now()-lastSent<1000)return;
+    lastSent=Date.now();
+    sync(true);
+  }
+  for(const type of ['pointerdown','pointermove','keydown','wheel','touchmove']){
+    window.addEventListener(type,activity,{passive:true});
+  }
+  document.addEventListener('visibilitychange',()=>{
+    document.querySelector('.shell').hidden=document.hidden;
+    if(!document.hidden){
+      document.querySelector('.shell').hidden=true;
+      sync();
+    }
+  });
+  window.addEventListener('pageshow',event=>{if(event.persisted)sync();});
+  $('logout').hidden=false;
+  $('logout').onclick=async()=>{
+    try{
+      const response=await fetch('/logout',{method:'POST'});
+      if(!response.ok&&response.status!==401)throw Error();
+      channel?.postMessage('signed-out');
+      endSession(false);
+    }catch{showError('Sign out failed. Check your connection and try again.');}
+  };
+  sync();
+}
+async function api(path,options){const response=await fetch(path,options);if(response.status===401){endSession();throw Error('Session expired');}let body;try{body=await response.json();}catch{throw Error('The server returned an unexpected response.');}if(!response.ok){const detail=Array.isArray(body.detail)?body.detail.map(x=>x.msg).join('; '):body.detail;const error=Error(detail||'Request failed');error.status=response.status;throw error;}return body;}
 function drawSteps(steps){
   const openStates=new Map(Array.from($('steps').querySelectorAll('details[data-step]'),node=>[node.dataset.step,node.open]));
   $('steps').replaceChildren(...steps.map((step,i)=>{
@@ -82,7 +134,7 @@ $('live-llm').onchange=modeNote;
 $('trial-id').oninput=()=>{$('trial-id').value=$('trial-id').value.toUpperCase();};
 $('trial-source').onchange=()=>{$('trial-help').textContent=$('trial-source').value==='postgresql'?'Enter a trial ID or find registry records. Unreviewed predicates remain unknown in rules-only mode.':'Choose a prepared snapshot with reviewed executable rules.';$('trial-search-results').replaceChildren();};
 $('find-trial').onclick=async()=>{showError('');$('find-trial').disabled=true;try{const q=$('trial-id').value.trim();const rows=$('trial-source').value==='postgresql'?await api('/api/coordinator/trials?q='+encodeURIComponent(q)):catalog.trials.filter(t=>t.trial_id.includes(q.toUpperCase())||t.title.toLowerCase().includes(q.toLowerCase()));$('trial-search-results').replaceChildren();if(!rows.length)$('trial-help').textContent='No matching trial found.';for(const row of rows){const b=el('button',row.trial_id,'trial-choice');b.type='button';b.append(el('small',row.title));b.onclick=()=>{$('trial-id').value=row.trial_id;$('trial-help').textContent=row.title;$('trial-search-results').replaceChildren();};$('trial-search-results').append(b);}}catch(error){showError(error.message);}finally{$('find-trial').disabled=false;}};
-async function init(){try{catalog=await api('/api/coordinator/catalog');const badge=$('environment');badge.textContent=({production:'Production',local:'Local environment'})[catalog.environment||'local']||'Hosted environment';badge.hidden=false;const db=catalog.databases[0];$('database-help').textContent=db.patients+' prepared public synthetic patient profiles · frozen screening dates';$('data-badge').textContent=db.available?'Database ready':'Data unavailable';for(const t of catalog.trials){const option=el('option',t.title);option.value=t.trial_id;$('trial-options').append(option);}if(!catalog.tracing_available){$('langfuse').checked=false;$('langfuse').disabled=true;}if(!catalog.live_available)$('live-llm').disabled=true;drawSteps(catalog.steps.map((name,i)=>({name,status:'pending',detail:catalog.step_details?.[i]})));busy(false);await history();const last=new URLSearchParams(location.search).get('run')||localStorage.getItem('studydesk-last-run');if(last)await watch(last);}catch(error){showError('Could not connect to the screening service. '+error.message);}}
+async function init(){try{catalog=await api('/api/coordinator/catalog');if(catalog.sessions)startSession();const badge=$('environment');badge.textContent=({production:'Production',local:'Local environment'})[catalog.environment||'local']||'Hosted environment';badge.hidden=false;const db=catalog.databases[0];$('database-help').textContent=db.patients+' prepared public synthetic patient profiles · frozen screening dates';$('data-badge').textContent=db.available?'Database ready':'Data unavailable';for(const t of catalog.trials){const option=el('option',t.title);option.value=t.trial_id;$('trial-options').append(option);}if(!catalog.tracing_available){$('langfuse').checked=false;$('langfuse').disabled=true;}if(!catalog.live_available)$('live-llm').disabled=true;drawSteps(catalog.steps.map((name,i)=>({name,status:'pending',detail:catalog.step_details?.[i]})));busy(false);await history();const last=new URLSearchParams(location.search).get('run')||localStorage.getItem('studydesk-last-run');if(last)await watch(last);}catch(error){showError('Could not connect to the screening service. '+error.message);}}
 init();
 
 let assistantJob=null,assistantRevision=0;
