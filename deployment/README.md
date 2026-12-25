@@ -40,7 +40,11 @@ docker compose build api
 
 Keep the generated .env private and separately backed up. Do not regenerate
 it for existing volumes. Set optional ANTHROPIC_API_KEY and ANTHROPIC_MODEL
-only for approved synthetic inputs. AI_LIMIT defaults to 100 assistant
+only for approved synthetic inputs. Set LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY
+and LANGFUSE_BASE_URL for optional tracing. After changing provider settings,
+wait for active jobs to finish and run `docker compose up -d --no-build --no-deps api worker`.
+Refresh the coordinator page to reload the available options. Tracing is
+selected by default when configured. AI_LIMIT defaults to 100 assistant
 requests and screening interpretation attempts combined per user per UTC day.
 JOBS_LIMIT defaults to 30 submissions including cache hits. These quotas do
 not enforce a dollar ceiling. Provider billing controls are separate.

@@ -13,8 +13,6 @@ x-app: &app
     SCREENING_ENV: production
     DATABASE_URL: postgresql://screening:${DB_PASSWORD:?}@db/screening
     AACT_DATABASE_URL: postgresql://reader:${READER_PASSWORD:?}@aact/aact
-    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-    ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
     AI_LIMIT: ${AI_LIMIT:-100}
     JOBS_LIMIT: ${JOBS_LIMIT:-30}
     OMP_NUM_THREADS: "2"
@@ -24,6 +22,13 @@ x-app: &app
   depends_on:
     db: {condition: service_healthy}
     aact: {condition: service_healthy}
+x-providers: &providers
+  <<: *env
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+  LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+  LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+  LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-}
 services:
   db:
     <<: *defaults
@@ -59,7 +64,7 @@ services:
   api:
     <<: *app
     environment:
-      <<: *env
+      <<: *providers
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
       COORDINATOR_PASSWORD: ${COORDINATOR_PASSWORD:?}
       SITE_ORIGIN: ${SITE_ORIGIN:?}
@@ -73,7 +78,7 @@ services:
   worker:
     <<: *app
     environment:
-      <<: *env
+      <<: *providers
       HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-0}
     command: [python, -m, clinical_trial_patient_matching.workers.queue_worker]
     depends_on: *deps
