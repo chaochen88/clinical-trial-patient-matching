@@ -1,5 +1,6 @@
 """Same-origin local routes for the coordinator workspace."""
 
+import os
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -34,7 +35,10 @@ def mount_coordinator(app, store):
 
     @app.get("/api/coordinator/catalog")
     def catalog():
-        return service.catalog()
+        return {
+            **service.catalog(),
+            "environment": os.getenv("SCREENING_ENV", "local"),
+        }
 
     @app.get("/api/coordinator/trials")
     def trials(q: str = ""):
