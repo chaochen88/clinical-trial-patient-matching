@@ -41,14 +41,15 @@ procedure and configuration.
 Use the **Patient assistant** panel to select an imported patient and search their
 records, or choose **Ask about patient** in screening results to include that
 patient's screening evidence. Record viewing works without an AI key. Enable
-**Use AI to explain the records** for source-linked answers using the configured
+**Use AI to select relevant records for a cited summary** using the configured
 `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL`. This may incur provider usage charges.
 
 Try "Show me an EHR summary", "What was their latest HbA1c?", or
 "Why was this patient excluded?" when a screening run is selected. Answers use
-a bounded selection of imported evidence, not a complete clinical EHR. Every AI
-statement references source records for review. Questions are independent; chat
-history is not stored or sent to the model.
+a bounded selection of imported evidence. The model selects source IDs. Python
+formats the recorded values, dates, qualifiers and screening outcomes with links
+to the sources. Check those sources for relevance and completeness. Questions
+are independent and chat history is never stored or sent to the model.
 
 ## Commands
 

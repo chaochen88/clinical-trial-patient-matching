@@ -72,11 +72,13 @@ page filename remain the same.
 ## Data and configuration
 
 The patient assistant loads one versioned profile by a validated patient ID.
-It retrieves a bounded set of matching facts with original quotes and dates;
-overview requests diversify by concept and record type. An optional selected
-screening job contributes only that patient's report. Claude receives this
-evidence through structured output; statements with unknown citation IDs are
-rejected. Citation validation establishes source identity, not clinical truth.
+It checks selected facts against their source quotes and imported claim IDs.
+Overview requests diversify by concept and record type. An optional screening
+job contributes selected criterion fields from the matching patient's report.
+Claude selects up to 12 supplied evidence IDs. The server rejects unexpected
+fields and unknown IDs, then formats cited statements from the records.
+Conflicting facts and unverified screening outcomes receive review notices.
+Retrieval and source selection can still omit relevant information.
 The assistant cannot write records or change screening decisions. Questions are
 independent and are not persisted as chat history. Its existing Anthropic
 configuration is shared with screening; record viewing needs no model call.
